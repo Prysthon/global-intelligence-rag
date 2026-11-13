@@ -3,6 +3,7 @@ from langchain_groq import ChatGroq
 
 from global_intelligence.config import Settings
 from global_intelligence.models.rag import RagResponse, RagResult
+from global_intelligence.prompts.financial_qa import SYSTEM_PROMPT
 from global_intelligence.retrieval.pipeline import RetrievalPipeline
 
 
@@ -16,14 +17,8 @@ class RagPipeline:
         )
         prompt = ChatPromptTemplate.from_messages(
             [
-                (
-                    "system",
-                    "Based on the following financial documents, answer the question.",
-                ),
-                (
-                    "user",
-                    "question: {query}\n\n<context>\n{context}\n</context>",
-                ),
+                ("system", SYSTEM_PROMPT),
+                ("user", "question: {query}\n\n<context>\n{context}\n</context>"),
             ]
         )
         self._chain = prompt | model
