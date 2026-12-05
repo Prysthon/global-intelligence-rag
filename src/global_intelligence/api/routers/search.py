@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from global_intelligence.config import Settings
+from global_intelligence.config import DocumentSettings
 from global_intelligence.database.connection import Database
 from global_intelligence.database.repository import ChunkRepository
 from global_intelligence.embeddings.service import EmbeddingService
@@ -9,7 +9,7 @@ from global_intelligence.retrieval.pipeline import RetrievalPipeline
 
 router = APIRouter(tags=["search"])
 
-settings = Settings()
+settings = DocumentSettings()
 database = Database(
     database_url=settings.database_url,
     dense_dimension=settings.dense_dimension,

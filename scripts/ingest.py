@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from global_intelligence.config import Settings
+from global_intelligence.config import DocumentSettings
 from global_intelligence.database.connection import Database
 from global_intelligence.database.repository import ChunkRepository
 from global_intelligence.embeddings.service import EmbeddingService
@@ -13,7 +13,7 @@ from global_intelligence.ingestion.pipeline import IngestionPipeline
 
 
 def main():
-    settings = Settings()
+    settings = DocumentSettings()
     embedding_service = EmbeddingService(
         settings.dense_model, settings.sparse_model, settings.colbert_model
     )

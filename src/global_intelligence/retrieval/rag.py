@@ -1,14 +1,14 @@
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_groq import ChatGroq
 
-from global_intelligence.config import Settings
+from global_intelligence.config import DocumentSettings
 from global_intelligence.models.rag import RagResponse, RagResult
 from global_intelligence.prompts.financial_qa import SYSTEM_PROMPT
 from global_intelligence.retrieval.pipeline import RetrievalPipeline
 
 
 class RagPipeline:
-    def __init__(self, settings: Settings, retrieval_pipeline: RetrievalPipeline):
+    def __init__(self, settings: DocumentSettings, retrieval_pipeline: RetrievalPipeline):
         self._retrieval_pipeline = retrieval_pipeline
         model = ChatGroq(
             model=settings.groq_model,
