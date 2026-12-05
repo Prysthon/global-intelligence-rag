@@ -16,12 +16,16 @@ class NewsStory:
 
 class NewsClient:
     def fetch_news(self, ticker: str, max_stories: int = 10) -> list[NewsStory]:
+        if max_stories < 1:
+            return []
+
         ticker = ticker.strip().upper()
         company = yf.Ticker(ticker)
         stories = []
         company_name = None
 
-        for item in company.get_news(count=max_stories):
+        candidate_limit = max(50, max_stories)
+        for item in company.get_news(count=candidate_limit):
             content = item.get("content") or {}
             if content.get("contentType") != "STORY":
                 continue
@@ -60,6 +64,8 @@ class NewsClient:
                 source_url=urlunsplit(("https", "finance.yahoo.com", parts.path, parts.query, "")),
             )
             stories.append(NewsStory(title=title.strip(), metadata=metadata))
+            if len(stories) == max_stories:
+                break
 
         return stories
 

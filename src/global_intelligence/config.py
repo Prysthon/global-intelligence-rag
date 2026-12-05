@@ -42,5 +42,5 @@ class NewsSettings(Settings):
     news_max_stories: int = Field(
         default=10,
         ge=1,
-        description="Limite de itens recentes consultados no Yahoo Finance por ticker.",
+        description="Limite de matérias elegíveis do Yahoo Finance por ticker.",
     )

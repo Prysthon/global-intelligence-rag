@@ -152,11 +152,12 @@ filings table on each run and creates `news_chunks` if needed. The first run may
 download the embedding and chunking models.
 `uv run scripts/setup_database.py` recreates the filings table separately.
 
-For news, the command requests 10 recent items per configured ticker
-(`AAPL` by default). Set `NEWS_MAX_STORIES` in `.env` to adjust that limit. The limit
-applies before filtering for a `finance.yahoo.com` canonical URL, a valid
-publication date and extractable article text. Chunks follow the same 300-token
-budget as filings.
+For news, the command checks up to 50 recent items per configured ticker
+(`AAPL` by default) and selects up to 10 stories with a `finance.yahoo.com`
+canonical URL and a valid publication date. Set `NEWS_MAX_STORIES` in `.env`
+to adjust how many stories are selected. Limits above 50 also increase the
+number of items checked. Trafilatura extracts the selected articles, and the
+chunks follow the same 300-token budget as filings.
 
 `news_chunks` uses the same schema as the filings table. The `form_type` is
 `NEWS`, `report_date` stores the UTC publication date, and `source` stores the
