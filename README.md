@@ -13,6 +13,8 @@ retrieval and the integration of these components into an API.
   directly from SEC EDGAR.
 - Extracts selected sections and splits their text using semantic clustering and
   token-aware chunking.
+- Collects recent Yahoo Finance articles with yfinance, extracts their text with
+  Trafilatura and indexes them in a separate `news_chunks` table.
 - Generates dense, sparse and ColBERT embeddings for each chunk.
 - Stores text, embeddings and source metadata in **PostgreSQL with pgvector**.
 - Combines dense and sparse rankings using **Reciprocal Rank Fusion (RRF)**, then
@@ -30,6 +32,9 @@ flowchart TD
         Sections --> Chunker["Semantic chunking: HDBSCAN and token limits"]
         Chunker --> PassageEmbeddings["Dense, sparse and ColBERT embeddings"]
         PassageEmbeddings --> DB[(PostgreSQL + pgvector)]
+        Yahoo["Yahoo Finance"] --> NewsText["Trafilatura and paragraph chunking"]
+        NewsText --> NewsEmbeddings["Dense, sparse and ColBERT embeddings"]
+        NewsEmbeddings --> News[("news_chunks in the same PostgreSQL database")]
     end
 
     subgraph Retrieval
@@ -59,7 +64,7 @@ The API reuses the same retrieval pipeline for `/search` and `/rag`.
 
 | Component | Implementation |
 | --- | --- |
-| Document collection | EdgarTools |
+| Document collection | EdgarTools, yfinance and Trafilatura |
 | Chunking | Sentence Transformers, HDBSCAN and a tokenizer |
 | Dense embeddings | `sentence-transformers/all-MiniLM-L6-v2` |
 | Sparse embeddings | FastEmbed `Qdrant/bm25` representations |
@@ -86,6 +91,9 @@ src/global_intelligence/
 │   └── service.py         # Document and query embeddings
 ├── ingestion/
 │   ├── edgar_client.py    # Filing collection and section extraction
+│   ├── news_client.py     # Yahoo Finance listing and article extraction
+│   ├── news_pipeline.py   # Incremental news ingestion
+│   ├── simple_chunker.py  # Paragraph chunking for news
 │   ├── chunker.py         # Semantic chunking
 │   └── pipeline.py        # Collection, encoding and persistence
 ├── retrieval/
@@ -99,8 +107,8 @@ src/global_intelligence/
     └── routers/           # Health, search and RAG endpoints
 
 scripts/
-├── setup_database.py      # Recreate the configured table
-├── ingest.py              # Collect and index filings
+├── setup_database.py      # Recreate the configured filings table
+├── ingest.py              # Collect and index filings and news
 └── search.py              # Run an example query from the command line
 ```
 
@@ -132,19 +140,29 @@ docker compose up -d postgres
 Compose starts PostgreSQL with pgvector on port `5432` and persists its data in a
 Docker volume.
 
-### 3. Ingest the filings
+### 3. Ingest filings and news
 
 ```bash
 uv run scripts/ingest.py
 ```
 
-The script collects the configured reports, generates embeddings and confirms how
-many chunk IDs were stored. The first execution may download the embedding and
-chunking models, so it can take longer.
+The script prepares the database once, then indexes the configured SEC filings
+and recent Yahoo Finance news with a shared embedding service. It recreates the
+filings table on each run and creates `news_chunks` if needed. The first run may
+download the embedding and chunking models.
+`uv run scripts/setup_database.py` recreates the filings table separately.
 
-**The current ingestion flow drops and recreates the configured table on every
-run.** `uv run scripts/setup_database.py` performs that same reset separately;
-running it before ingestion is optional.
+For news, the command requests 10 recent items per configured ticker
+(`AAPL` by default). Set `NEWS_MAX_STORIES` in `.env` to adjust that limit. The limit
+applies before filtering for a `finance.yahoo.com` canonical URL, a valid
+publication date and extractable article text. Chunks follow the same 300-token
+budget as filings.
+
+`news_chunks` uses the same schema as the filings table. The `form_type` is
+`NEWS`, `report_date` stores the UTC publication date, and `source` stores the
+canonical URL. The title appears at the start of the first chunk. Each ticker
+and article URL is indexed once, so later runs keep the full history.
+`/search` and `/rag` currently query the filings table.
 
 ### 4. Start the API
 
@@ -154,8 +172,6 @@ uv run uvicorn global_intelligence.api.main:app --app-dir src --reload
 
 - API: `http://127.0.0.1:8000`
 - Interactive documentation: `http://127.0.0.1:8000/docs`
-
-Starting the API does not run ingestion or reset tables.
 
 To query the existing database without starting the API:
 
