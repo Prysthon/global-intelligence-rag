@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from sqlalchemy import Engine, Table, func, insert, select
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
 from global_intelligence.models import (
     DocumentChunk,
@@ -20,6 +21,27 @@ class ChunkRepository:
         records = [self._to_record(chunk) for chunk in chunks]
         with self._engine.begin() as connection:
             connection.execute(insert(self._table), records)
+
+    def insert_document_if_new(self, chunks: list[DocumentChunk]) -> bool:
+        if not chunks:
+            return False
+
+        first_chunk, *remaining_chunks = chunks
+        insert_first = (
+            postgres_insert(self._table)
+            .values(self._to_record(first_chunk))
+            .on_conflict_do_nothing(index_elements=[self._table.c.id])
+            .returning(self._table.c.id)
+        )
+        with self._engine.begin() as connection:
+            if connection.execute(insert_first).scalar_one_or_none() is None:
+                return False
+            if remaining_chunks:
+                connection.execute(
+                    insert(self._table),
+                    [self._to_record(chunk) for chunk in remaining_chunks],
+                )
+        return True
 
     def count_chunks(self, chunk_ids: list[str]) -> int:
         query = (

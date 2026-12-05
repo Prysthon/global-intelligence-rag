@@ -10,4 +10,4 @@ class Database:
         self.table = create_document_chunks(self.metadata, dense_dimension, table_name)
 
     def setup(self) -> None:
-        setup_schema(self.engine, self.metadata)
+        setup_schema(self.engine, self.table)

@@ -22,9 +22,8 @@ def create_document_chunks(
     )
 
 
-def setup_schema(engine: Engine, metadata: MetaData) -> None:
+def setup_schema(engine: Engine, document_table: Table) -> None:
     with engine.begin() as connection:
         connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-
-    metadata.drop_all(engine)
-    metadata.create_all(engine)
+        document_table.metadata.drop_all(connection, tables=[document_table])
+        document_table.metadata.create_all(connection)
