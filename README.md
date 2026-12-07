@@ -1,8 +1,8 @@
 # global-intelligence-rag
 
-A project for studying retrieval-augmented generation (RAG) over public corporate
-documents. It collects SEC filings, retrieves relevant passages with hybrid search,
-and uses a language model to answer questions with the retrieved context.
+A project for studying retrieval-augmented generation (RAG) over SEC filings and
+Yahoo Finance news. It uses hybrid search to answer questions and support
+parallel financial analysis.
 
 The project is under development, with a focus on embeddings, semantic chunking,
 retrieval and the integration of these components into an API.
@@ -65,6 +65,33 @@ The ingestion and query flows share the embedding service and database repositor
 The search routes use the same ranking logic over separate tables in PostgreSQL
 with pgvector. `/rag` shares the filings pipeline with `/search/documents`.
 
+### Parallel analysis workflow
+
+```mermaid
+flowchart TD
+    Request["POST /agent"] --> Ticker["Resolve ticker from indexed company metadata"]
+
+    subgraph Branches["Concurrent analyses"]
+        Fundamentals["Fundamentals · 4 searches over 10-K filings"]
+        Momentum["Momentum · 3 searches over 10-Q filings"]
+        Sentiment["Sentiment · 1 search over indexed news"]
+    end
+
+    Ticker --> Fundamentals
+    Ticker --> Momentum
+    Ticker --> Sentiment
+    Fundamentals --> Aggregate["Aggregate available analyses"]
+    Momentum --> Aggregate
+    Sentiment --> Aggregate
+    Aggregate --> Response["Analyses, synthesis and cited passages"]
+```
+
+The workflow starts the three branches with `asyncio.gather`. Each branch uses
+the corresponding hybrid retrieval pipeline in a worker thread. Branches with
+matching passages deduplicate them by chunk ID and generate a structured
+analysis with LangChain and ChatGroq. Once the branches finish, the aggregator
+synthesizes the available analyses and their source references.
+
 ## Stack
 
 | Component | Implementation |
@@ -101,15 +128,18 @@ src/global_intelligence/
 │   ├── simple_chunker.py  # Paragraph chunking for news
 │   ├── chunker.py         # Semantic chunking
 │   └── pipeline.py        # Collection, encoding and persistence
+├── prompts/               # Prompts for RAG and parallel analysis
 ├── retrieval/
 │   ├── sparse.py          # Sparse similarity and ranking
 │   ├── fusion.py          # Reciprocal Rank Fusion
 │   ├── reranker.py        # ColBERT scoring
 │   ├── pipeline.py        # Hybrid retrieval and score normalization
-│   └── rag.py             # Context construction and answer generation
+│   ├── rag.py             # Context construction and answer generation
+│   ├── ticker_extractor.py # Ticker resolution from indexed company metadata
+│   └── agent.py           # Parallel analysis and aggregation
 └── api/
     ├── main.py            # FastAPI application
-    └── routers/           # Health, search and RAG endpoints
+    └── routers/           # Health, search, RAG and agent endpoints
 
 scripts/
 ├── setup_database.py      # Recreate the configured filings table
