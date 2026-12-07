@@ -22,6 +22,8 @@ retrieval and the integration of these components into an API.
 - Exposes search and RAG through **FastAPI**.
 - Generates answers using **LangChain and a model hosted on Groq**, returning the
   retrieved passages and their sources alongside the answer.
+- Runs fundamental, momentum and news sentiment analyses concurrently and
+  combines their findings with the supporting passages.
 
 ## Architecture
 
@@ -191,6 +193,7 @@ uv run scripts/search.py
 | `POST` | `/search/news` | Searches indexed news with an optional ticker filter |
 | `POST` | `/search` | Alias for `/search/documents` |
 | `POST` | `/rag` | Returns a generated answer and the passages supplied as context |
+| `POST` | `/agent` | Runs and aggregates three financial analyses for one indexed ticker |
 
 ### Search
 
@@ -231,3 +234,22 @@ curl -X POST http://127.0.0.1:8000/rag \
 
 `/rag` takes `query` and a positive `k` that defaults to `3`. The retrieval
 pipeline considers at most 20 fused candidates per query.
+
+### Parallel analysis
+
+```bash
+curl -X POST http://127.0.0.1:8000/agent \
+  -H 'Content-Type: application/json' \
+  -d '{"query": "What are the main risks and opportunities for Apple?", "limit": 3}'
+```
+
+Provide an optional `ticker` to select an indexed company explicitly. With
+`query` alone, the API matches an indexed ticker or company name and returns
+HTTP `400` when the match is missing or ambiguous. `limit` is the maximum number
+of passages per search and accepts 1 through 20.
+
+Fundamentals uses `10-K` filings, momentum uses `10-Q` filings, and sentiment
+uses indexed news. The API returns each analysis, `final_recommendation` and
+`sources` grouped by branch with references such as `F1`, dates and original URLs.
+An empty branch has a null analysis. The aggregation returns a null `action`
+when coverage is incomplete, alongside a synthesis of the available evidence.

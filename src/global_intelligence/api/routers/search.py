@@ -28,13 +28,11 @@ database = Database(
 embedding_service = EmbeddingService(
     settings.dense_model, settings.sparse_model, settings.colbert_model
 )
-document_pipeline = RetrievalPipeline(
-    embedding_service, ChunkRepository(database.engine, database.table)
-)
+document_repository = ChunkRepository(database.engine, database.table)
+document_pipeline = RetrievalPipeline(embedding_service, document_repository)
 news_table = create_chunk_table(database.metadata, settings.dense_dimension, NEWS_TABLE_NAME)
-news_pipeline = RetrievalPipeline(
-    embedding_service, ChunkRepository(database.engine, news_table)
-)
+news_repository = ChunkRepository(database.engine, news_table)
+news_pipeline = RetrievalPipeline(embedding_service, news_repository)
 
 
 @router.post("/search", response_model=SearchResponse, name="search")

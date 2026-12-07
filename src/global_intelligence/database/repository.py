@@ -53,6 +53,11 @@ class ChunkRepository:
         with self._engine.connect() as connection:
             return connection.execute(query).scalar_one()
 
+    def list_companies(self) -> list[tuple[str, str]]:
+        query = select(self._table.c.ticker, self._table.c.company_name).distinct()
+        with self._engine.connect() as connection:
+            return [(ticker, name) for ticker, name in connection.execute(query)]
+
     def search_dense(
         self,
         query_dense: list[float],
