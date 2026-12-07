@@ -13,10 +13,19 @@ class RetrievalPipeline:
         self._embedding_service = embedding_service
         self._repository = repository
 
-    def search(self, query: str, k: int = 3) -> SearchResponse:
+    def search(
+        self,
+        query: str,
+        k: int = 3,
+        *,
+        ticker: str | None = None,
+        form_type: str | None = None,
+    ) -> SearchResponse:
         embeddings = self._embedding_service.embed_query(query)
-        dense_results = self._repository.search_dense(embeddings.dense)
-        chunks = self._repository.get_chunks()
+        dense_results = self._repository.search_dense(
+            embeddings.dense, ticker=ticker, form_type=form_type
+        )
+        chunks = self._repository.get_chunks(ticker=ticker, form_type=form_type)
         sparse_results = rank_sparse(embeddings.sparse, chunks)
 
         results = reciprocal_rank_fusion(dense_results, sparse_results)[:20]

@@ -1,13 +1,13 @@
 from collections.abc import Mapping
 from typing import Any
 
-from sqlalchemy import Engine, Table, func, insert, select
+from sqlalchemy import Engine, Select, Table, func, insert, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
 from global_intelligence.models import (
-    DocumentChunk,
+    Chunk,
+    ChunkMetadata,
     Embeddings,
-    FilingMetadata,
     SearchResult,
 )
 
@@ -17,12 +17,12 @@ class ChunkRepository:
         self._engine = engine
         self._table = table
 
-    def insert_chunks(self, chunks: list[DocumentChunk]) -> None:
+    def insert_chunks(self, chunks: list[Chunk]) -> None:
         records = [self._to_record(chunk) for chunk in chunks]
         with self._engine.begin() as connection:
             connection.execute(insert(self._table), records)
 
-    def insert_document_if_new(self, chunks: list[DocumentChunk]) -> bool:
+    def insert_document_if_new(self, chunks: list[Chunk]) -> bool:
         if not chunks:
             return False
 
@@ -53,12 +53,18 @@ class ChunkRepository:
         with self._engine.connect() as connection:
             return connection.execute(query).scalar_one()
 
-    def search_dense(self, query_dense: list[float]) -> list[SearchResult]:
+    def search_dense(
+        self,
+        query_dense: list[float],
+        *,
+        ticker: str | None = None,
+        form_type: str | None = None,
+    ) -> list[SearchResult]:
         dense_distance = self._table.c.dense_embedding.cosine_distance(
             query_dense
         ).label("distance")
         query = (
-            self._table.select()
+            self._matching_chunks(ticker, form_type)
             .add_columns(dense_distance)
             .order_by(dense_distance)
             .limit(10)
@@ -78,12 +84,15 @@ class ChunkRepository:
             for row in rows
         ]
 
-    def get_chunks(self) -> list[DocumentChunk]:
+    def get_chunks(
+        self, *, ticker: str | None = None, form_type: str | None = None
+    ) -> list[Chunk]:
+        query = self._matching_chunks(ticker, form_type)
         with self._engine.connect() as connection:
-            rows = connection.execute(self._table.select()).mappings().all()
+            rows = connection.execute(query).mappings().all()
 
         return [
-            DocumentChunk(
+            Chunk(
                 id=row["id"],
                 content=row["content"],
                 metadata=self._metadata_from_record(row),
@@ -96,8 +105,16 @@ class ChunkRepository:
             for row in rows
         ]
 
+    def _matching_chunks(self, ticker: str | None, form_type: str | None) -> Select:
+        query = self._table.select()
+        if ticker is not None:
+            query = query.where(func.upper(self._table.c.ticker) == ticker.strip().upper())
+        if form_type is not None:
+            query = query.where(self._table.c.form_type == form_type)
+        return query
+
     @staticmethod
-    def _to_record(chunk: DocumentChunk) -> dict[str, Any]:
+    def _to_record(chunk: Chunk) -> dict[str, Any]:
         return {
             "id": chunk.id,
             "content": chunk.content,
@@ -112,8 +129,8 @@ class ChunkRepository:
         }
 
     @staticmethod
-    def _metadata_from_record(row: Mapping[str, Any]) -> FilingMetadata:
-        return FilingMetadata(
+    def _metadata_from_record(row: Mapping[str, Any]) -> ChunkMetadata:
+        return ChunkMetadata(
             ticker=row["ticker"],
             company_name=row["company_name"],
             form_type=row["form_type"],

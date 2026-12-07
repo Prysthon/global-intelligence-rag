@@ -5,13 +5,13 @@ from urllib.parse import urlsplit, urlunsplit
 import trafilatura
 import yfinance as yf
 
-from global_intelligence.models import FilingMetadata
+from global_intelligence.models import ChunkMetadata
 
 
 @dataclass(frozen=True)
 class NewsStory:
     title: str
-    metadata: FilingMetadata
+    metadata: ChunkMetadata
 
 
 class NewsClient:
@@ -56,7 +56,7 @@ class NewsClient:
                 info = company.get_info() or {}
                 company_name = info.get("longName") or info.get("shortName") or ticker
 
-            metadata = FilingMetadata(
+            metadata = ChunkMetadata(
                 ticker=ticker,
                 company_name=company_name,
                 form_type="NEWS",

@@ -2,7 +2,7 @@ from typing import ClassVar
 
 from edgar import Company, set_identity
 
-from global_intelligence.models import FilingData, FilingMetadata
+from global_intelligence.models import ChunkMetadata, FilingData
 
 
 class EdgarClient:
@@ -23,7 +23,7 @@ class EdgarClient:
         company = Company(ticker)
         filing = company.get_filings(form=form_type).latest()
 
-        metadata = FilingMetadata(
+        metadata = ChunkMetadata(
             ticker=ticker,
             company_name=filing.company,
             form_type=filing.form,

@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
 
-from global_intelligence.models.filing import FilingMetadata
+from global_intelligence.models.chunk import ChunkMetadata
 
 
 class RagRequest(BaseModel):
@@ -10,7 +10,7 @@ class RagRequest(BaseModel):
 
 class RagResult(BaseModel):
     content: str = Field(description="Texto do trecho recuperado.")
-    metadata: FilingMetadata = Field(description="Relatório que originou o trecho.")
+    metadata: ChunkMetadata = Field(description="Relatório que originou o trecho.")
     colbert_score: float | None = Field(
         default=None, description="Pontuação ColBERT normalizada do trecho."
     )

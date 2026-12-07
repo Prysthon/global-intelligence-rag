@@ -31,18 +31,20 @@ flowchart TD
         SEC["SEC EDGAR: latest 10-K and 10-Q"] --> Sections["Selected filing sections"]
         Sections --> Chunker["Semantic chunking: HDBSCAN and token limits"]
         Chunker --> PassageEmbeddings["Dense, sparse and ColBERT embeddings"]
-        PassageEmbeddings --> DB[(PostgreSQL + pgvector)]
+        PassageEmbeddings --> DB[(document_chunks)]
         Yahoo["Yahoo Finance"] --> NewsText["Trafilatura and paragraph chunking"]
         NewsText --> NewsEmbeddings["Dense, sparse and ColBERT embeddings"]
-        NewsEmbeddings --> News[("news_chunks in the same PostgreSQL database")]
+        NewsEmbeddings --> News[(news_chunks)]
     end
 
     subgraph Retrieval
-        Question["Question and k"] --> QueryEmbeddings["Query embeddings"]
+        Question["Query, k and filters"] --> QueryEmbeddings["Query embeddings"]
+        DB --> Candidates["Matching chunks from the selected table"]
+        News --> Candidates
         QueryEmbeddings --> Dense["Dense cosine search: top 10"]
         QueryEmbeddings --> Sparse["Sparse dot product: top 10"]
-        DB --> Dense
-        DB --> Sparse
+        Candidates --> Dense
+        Candidates --> Sparse
         Dense --> RRF["RRF: up to 20 candidates"]
         Sparse --> RRF
         RRF --> ColBERT["ColBERT MaxSim reranking"]
@@ -50,15 +52,16 @@ flowchart TD
         ColBERT --> Results["Top-k passages and source metadata"]
     end
 
-    Results --> Search["POST /search: retrieved passages"]
-    Results --> Context["Question and retrieved context"]
+    Results --> Search["POST /search/documents or /search/news"]
+    Results -->|"Filing passages"| Context["Question and retrieved context"]
     Context --> LLM["LangChain and Groq LLM"]
     LLM --> RAG["POST /rag: answer and retrieved passages"]
-    Results --> RAG
+    Results -->|"Filing passages"| RAG
 ```
 
 The ingestion and query flows share the embedding service and database repository.
-The API reuses the same retrieval pipeline for `/search` and `/rag`.
+The search routes use the same ranking logic over separate tables in PostgreSQL
+with pgvector. `/rag` shares the filings pipeline with `/search/documents`.
 
 ## Stack
 
@@ -163,7 +166,6 @@ chunks follow the same 300-token budget as filings.
 `NEWS`, `report_date` stores the UTC publication date, and `source` stores the
 canonical URL. The title appears at the start of the first chunk. Each ticker
 and article URL is indexed once, so later runs keep the full history.
-`/search` and `/rag` currently query the filings table.
 
 ### 4. Start the API
 
@@ -185,21 +187,33 @@ uv run scripts/search.py
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | `GET` | `/health` | Returns `{"status": "ok"}` when the API is responding |
-| `POST` | `/search` | Returns passages, source metadata and normalized ColBERT scores |
+| `POST` | `/search/documents` | Searches SEC filings with optional ticker and form type filters |
+| `POST` | `/search/news` | Searches indexed news with an optional ticker filter |
+| `POST` | `/search` | Alias for `/search/documents` |
 | `POST` | `/rag` | Returns a generated answer and the passages supplied as context |
 
 ### Search
 
+Both search routes take `query`, a positive `k` that defaults to `3`, and an
+optional case-insensitive `ticker`. Document search also accepts `form_type`
+(`10-K` or `10-Q`).
+
 ```bash
-curl -X POST http://127.0.0.1:8000/search \
+curl -X POST http://127.0.0.1:8000/search/documents \
   -H 'Content-Type: application/json' \
-  -d '{"query": "What are the main financial risks?", "k": 3}'
+  -d '{"query": "What are the main financial risks?", "ticker": "AAPL", "form_type": "10-K"}'
+
+curl -X POST http://127.0.0.1:8000/search/news \
+  -H 'Content-Type: application/json' \
+  -d '{"query": "What are the recent product announcements?", "ticker": "AAPL"}'
 ```
 
-`SearchResponse.results` contains objects with `content`, `metadata` and
-`colbert_score`. Metadata includes `ticker`, `company_name`, `form_type`,
-`report_date` and `source_url`. The report date identifies the end of the reporting
-period. IDs, embedding matrices and intermediate ranking scores remain internal.
+Both routes return `results` with `content`, `metadata` and `colbert_score` for
+each passage. Metadata includes `ticker`, `company_name` and `source_url`. Filing
+results also have `form_type` and `report_date` (the end of the reporting period).
+News results have `published_date` (the UTC publication date). An empty result
+is returned as `{"results": []}`. News search returns HTTP `503` if the news table
+has yet to be created by ingestion.
 
 ### RAG
 
@@ -215,6 +229,5 @@ curl -X POST http://127.0.0.1:8000/rag \
 - `answer`: the language model's response.
 - `results`: the passages and source metadata used to build the context.
 
-Both requests accept `query` and a positive `k`, which defaults to `3`. The current
-retrieval configuration considers at most 20 fused candidates, so increasing `k`
-beyond that does not expand the candidate pool.
+`/rag` takes `query` and a positive `k` that defaults to `3`. The retrieval
+pipeline considers at most 20 fused candidates per query.

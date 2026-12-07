@@ -5,7 +5,7 @@ from global_intelligence.database.repository import ChunkRepository
 from global_intelligence.embeddings.service import EmbeddingService
 from global_intelligence.ingestion.news_client import NewsClient
 from global_intelligence.ingestion.simple_chunker import SimpleChunker
-from global_intelligence.models import DocumentChunk
+from global_intelligence.models import Chunk
 
 
 class NewsIngestionPipeline:
@@ -21,7 +21,7 @@ class NewsIngestionPipeline:
         self._embedding_service = embedding_service
         self._repository = repository
 
-    def run(self, tickers: list[str], max_stories: int) -> list[DocumentChunk]:
+    def run(self, tickers: list[str], max_stories: int) -> list[Chunk]:
         chunks = []
 
         for ticker in tickers:
@@ -37,7 +37,7 @@ class NewsIngestionPipeline:
 
                 content = f"{story.title}\n\n{text}"
                 story_chunks = [
-                    DocumentChunk(
+                    Chunk(
                         id=self._chunk_id(metadata.ticker, metadata.source_url, index),
                         content=chunk,
                         metadata=metadata,

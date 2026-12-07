@@ -1,4 +1,4 @@
-from global_intelligence.models import DocumentChunk, SearchResult, SparseEmbedding
+from global_intelligence.models import Chunk, SearchResult, SparseEmbedding
 
 
 def _sparse_dot_product(
@@ -14,7 +14,7 @@ def _sparse_dot_product(
 
 
 def rank_sparse(
-    query_sparse: SparseEmbedding, chunks: list[DocumentChunk]
+    query_sparse: SparseEmbedding, chunks: list[Chunk]
 ) -> list[SearchResult]:
     sparse_results = []
 

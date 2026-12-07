@@ -2,8 +2,10 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import Column, Date, Engine, MetaData, String, Table, text
 from sqlalchemy.dialects.postgresql import JSONB
 
+NEWS_TABLE_NAME = "news_chunks"
 
-def create_document_chunks(
+
+def create_chunk_table(
     metadata: MetaData, dense_dimension: int, table_name: str
 ) -> Table:
     return Table(

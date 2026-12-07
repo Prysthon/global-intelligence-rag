@@ -4,10 +4,10 @@ from global_intelligence.database.repository import ChunkRepository
 from global_intelligence.embeddings.service import EmbeddingService
 from global_intelligence.ingestion.chunker import SemanticChunker
 from global_intelligence.ingestion.edgar_client import EdgarClient
-from global_intelligence.models import DocumentChunk
+from global_intelligence.models import Chunk
 
 
-class IngestionPipeline:
+class DocumentIngestionPipeline:
     def __init__(
         self,
         client: EdgarClient,
@@ -20,7 +20,7 @@ class IngestionPipeline:
         self._embedding_service = embedding_service
         self._repository = repository
 
-    def run(self, tickers: list[str], form_types: list[str]) -> list[DocumentChunk]:
+    def run(self, tickers: list[str], form_types: list[str]) -> list[Chunk]:
         chunks = []
 
         for ticker in tickers:
@@ -30,7 +30,7 @@ class IngestionPipeline:
 
                 for text in self._chunker.create_chunks(content):
                     chunks.append(
-                        DocumentChunk(
+                        Chunk(
                             id=str(uuid.uuid4()),
                             content=text,
                             metadata=filing.metadata,
