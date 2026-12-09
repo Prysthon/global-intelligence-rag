@@ -69,7 +69,12 @@ with pgvector. `/rag` shares the filings pipeline with `/search/documents`.
 
 ```mermaid
 flowchart TD
-    Request["POST /agent"] --> Ticker["Resolve ticker from indexed company metadata"]
+    Request["POST /agent"] --> Match["Match the first indexed company in the question"]
+    Match -->|"Unique match"| Ticker["Resolved ticker"]
+    Match -->|"No match or tie"| Fallback["Resolve ticker with LangChain and Groq"]
+    Fallback -->|"Indexed ticker"| Ticker
+    Fallback -->|"Unresolved"| Invalid["HTTP 400"]
+    Match -->|"Empty index"| Invalid
 
     subgraph Branches["Concurrent analyses"]
         Fundamentals["Fundamentals · 4 searches over 10-K filings"]
@@ -273,10 +278,12 @@ curl -X POST http://127.0.0.1:8000/agent \
   -d '{"query": "What are the main risks and opportunities for Apple?", "limit": 3}'
 ```
 
-Provide an optional `ticker` to select an indexed company explicitly. With
-`query` alone, the API matches an indexed ticker or company name and returns
-HTTP `400` when the match is missing or ambiguous. `limit` is the maximum number
-of passages per search and accepts 1 through 20.
+The API takes `query` and an optional `limit` of 1 through 20 passages per
+search, with a default of 3. It selects the first indexed company named in
+the question or identified by its ticker. When local matching cannot resolve
+the company, LangChain and Groq try to select it from the indexed candidates.
+The response includes the resolved `ticker`. An unresolved question returns
+HTTP `400` with instructions to include a company name or ticker in the question.
 
 Fundamentals uses `10-K` filings, momentum uses `10-Q` filings, and sentiment
 uses indexed news. The API returns each analysis, `final_recommendation` and

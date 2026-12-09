@@ -9,7 +9,6 @@ from langchain_core.runnables import Runnable
 from langchain_groq import ChatGroq
 from pydantic import BaseModel
 
-from global_intelligence.config import DocumentSettings
 from global_intelligence.models.agent import (
     AgentResponse,
     AgentSource,
@@ -65,15 +64,10 @@ def _structured_chain(
 class AgentService:
     def __init__(
         self,
-        settings: DocumentSettings,
+        model: ChatGroq,
         document_pipeline: RetrievalPipeline,
         news_pipeline: RetrievalPipeline,
     ):
-        model = ChatGroq(
-            model=settings.groq_model,
-            api_key=settings.groq_api_key,
-            temperature=0,
-        )
         self._fundamental = _AnalysisBranch(
             pipeline=document_pipeline,
             chain=_structured_chain(model, FUNDAMENTAL_PROMPT, FundamentalAnalysis),

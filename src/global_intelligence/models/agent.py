@@ -6,8 +6,13 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 class AgentRequest(BaseModel):
     query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-    ticker: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] | None = None
     limit: int = Field(default=3, ge=1, le=20, description="Limite de trechos por busca.")
+
+
+class TickerResolution(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ticker: str | None
 
 
 class FundamentalAnalysis(BaseModel):
