@@ -2,7 +2,7 @@ import asyncio
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Generic, TypeVar, cast
+from typing import TypeVar, cast
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable
@@ -34,7 +34,7 @@ Analysis = TypeVar("Analysis", bound=BaseModel)
 
 
 @dataclass(frozen=True)
-class _AnalysisBranch(Generic[Analysis]):
+class _AnalysisBranch[Analysis: BaseModel]:
     pipeline: RetrievalPipeline
     chain: Runnable[dict[str, str], Analysis]
     topics: tuple[str, ...]
@@ -42,7 +42,7 @@ class _AnalysisBranch(Generic[Analysis]):
     form_type: str | None = None
 
 
-def _structured_chain(
+def _structured_chain[Analysis: BaseModel](
     model: ChatGroq, instructions: str, schema: type[Analysis]
 ) -> Runnable[dict[str, str], Analysis]:
     prompt = ChatPromptTemplate.from_messages(
@@ -50,8 +50,8 @@ def _structured_chain(
             ("system", instructions),
             (
                 "user",
-                "Ticker {ticker}\nData de referência {today}\n\n"
-                "Pergunta\n{query}\n\nContexto\n{context}",
+                ("Ticker {ticker}\nData de referência {today}\n\n"
+                "Pergunta\n{query}\n\nContexto\n{context}"),
             ),
         ]
     )
