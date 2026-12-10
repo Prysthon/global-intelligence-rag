@@ -1,0 +1,63 @@
+[
+  {
+    "id":"lowercase-cashtag",
+    "category":"direct_match",
+    "query":"Qual foi o resultado de $aapl?",
+    "catalog":{
+      "AAPL":["Apple Inc."],
+      "MSFT":["Microsoft Corporation"]
+    },
+    "expected_ticker":"AAPL"
+  },
+  {
+    "id":"company-name-without-suffix",
+    "category":"direct_match",
+    "query":"Qual foi o resultado da Apple?",
+    "catalog":{
+      "AAPL":["Apple Inc."],
+      "MSFT":["Microsoft Corporation"]
+    },
+    "expected_ticker":"AAPL"
+  },
+  {
+    "id":"unindexed-ticker",
+    "category":"unindexed_ticker",
+    "query":"Qual foi o resultado de $TSLA?",
+    "catalog":{
+      "AAPL":["Apple Inc."],
+      "MSFT":["Microsoft Corporation"]
+    },
+    "expected_ticker":null
+  },
+  {
+    "id":"indirect-company-reference",
+    "category":"llm_fallback",
+    "query":"Como foi o trimestre da fabricante do iPhone?",
+    "catalog":{
+      "AAPL":["Apple Inc."],
+      "MSFT":["Microsoft Corporation"]
+    },
+    "expected_ticker":"AAPL"
+  },
+  {
+    "id":"unrelated-query-with-short-ticker-word",
+    "category":"no_company",
+    "query":"Como fazer a melhor torta?",
+    "catalog":{
+      "A":["Agilent Technologies"],
+      "AAPL":["Apple Inc."],
+      "MSFT":["Microsoft Corporation"]
+    },
+    "expected_ticker":null
+  },
+  {
+    "id":"first-company-mentioned",
+    "category":"multiple_mentions",
+    "query":"Compare MSFT com AAPL",
+    "catalog":{
+      "AAPL":["Apple Inc."],
+      "MSFT":["Microsoft Corporation"]
+    },
+    "expected_ticker":"MSFT"
+  }
+]
