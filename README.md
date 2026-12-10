@@ -219,6 +219,19 @@ To query the existing database without starting the API:
 uv run scripts/search.py
 ```
 
+## Unit tests
+
+Run the suite from the repository root with Python and uv.
+
+```bash
+uv run --locked pytest tests/unit
+```
+
+The tests use mocked repositories, retrieval pipelines and LLM responses. They
+cover ticker resolution and the agent's recommendation rule when evidence is
+incomplete. The ticker tests read their cases from the
+[ticker dataset](evaluations/datasets/ticker.json).
+
 ## API
 
 | Method | Endpoint | Purpose |
